@@ -15,6 +15,7 @@ import { quartersRange, monthsFrom, monthToQuarter } from "../lib/forecast.js";
 import { deleteTabs, deleteTabsById, getSheetMeta, ensureTab } from "../lib/sheets.js";
 import { withSheetsAuthRetry, acquireRenderLock, releaseRenderLock } from "../lib/renderGuard.js";
 import { postForecastOps } from "../lib/slack.js";
+import { publishNotionReports } from "./renderNotionFunnel.js";
 
 /** Stable sheetIds of the three view tabs we keep. We render by ID so renames never recreate them. */
 const VIEW_TABS = {
@@ -83,6 +84,17 @@ worker.webhook("renderForecastViews", {
         const m = err instanceof Error ? err.message : String(err);
         console.error("[forecast] render failed:", err);
         await postForecastOps(`:x: *Forecast view render failed*: ${m}`);
+        continue;
+      }
+
+      // Refresh the Notion report from the same Notion data, so it never lags the Sheet. Its own
+      // failure alerts separately and doesn't affect the Sheet render that already succeeded.
+      try {
+        await publishNotionReports(notion);
+      } catch (err) {
+        const m = err instanceof Error ? err.message : String(err);
+        console.error("[forecast] notion reports failed:", err);
+        await postForecastOps(`:x: *Notion reports push failed* (after Sheet refresh): ${m}`);
       }
 
       // The render itself, factored out so the auth-retry wrapper can replay it with a fresh token.
