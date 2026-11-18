@@ -113,7 +113,7 @@ top-aligned throughout.
 ## Notion embed
 
 One draggable embed, `forecast_vs_plan.html`: Forecast vs Plan (KPI cards +
-glidepath, Pipeline changes, then windowed bars) — hovering a glidepath brackets the gap to target at that point: Closed vs Target on the current-quarter chart, Coverage (weighted pipeline) vs Target on the next-quarter chart on top, then a tab bar holding
+glidepath, Pipeline changes, then windowed bars with a Next 2 Qtrs / Next 4 Qtrs / "YYYY YTD" toggle; YTD shows calendar-year running totals per quarter, Q1, Q1–Q2, … full year, vs cumulative target) — hovering a glidepath brackets the gap to target at that point: Closed vs Target on the current-quarter chart, Coverage (weighted pipeline) vs Target on the next-quarter chart on top, then a tab bar holding
 Coverage Funnel (default tab) and Gap Simulator (`renderStackedEmbed`'s `tabs`
 option; hidden panes stay in the document, toggled with `hidden`). Built by `publishNotionReports` (in `renderNotionFunnel.ts`), which runs from its own webhook `renderNotionFunnel` **and after every successful `renderForecastViews`**, so the Notion report refreshes whenever the Sheet does (a skipped or failed Sheet render skips it; a Notion failure alerts separately); libs `notionEmbed.ts`,
 `embedStack.ts`, `planHtml.ts`, `funnelHtml.ts` + `coverageFunnel.ts`,

@@ -74,6 +74,7 @@ export function renderPlanHtml(
     return { q: r.q, t: r.target, s: r.signed, cw: r.contW, nw: r.newW, tot, gap: tot - r.target, pc: (tot / (r.target || 1)) * 100 };
   });
   const nowIdx = meta.nowQuarter ? rows.findIndex((r) => r.q === meta.nowQuarter) : -1;
+  const ytdYear = (meta.nowQuarter ?? "").slice(0, 4);
   const kpiQ = meta.kpiQuarter ?? meta.nowQuarter;
   const kpiIdx = kpiQ ? rows.findIndex((r) => r.q === kpiQ) : -1;
 
@@ -246,6 +247,7 @@ ${BRAND_FONTS}
       <div class="seg" role="group" aria-label="Forecast horizon">
         <button id="b2" class="on" type="button">Next 2 Qtrs</button>
         <button id="b4" type="button">Next 4 Qtrs</button>
+        ${ytdYear ? `<button id="by" type="button">${esc(ytdYear)} YTD</button>` : ""}
       </div>
       <span class="asof">USD &middot; as of ${esc(meta.asOf)}</span>
     </div>
@@ -289,15 +291,30 @@ ${BRAND_FONTS}
     var start=Math.max(0, base-2), end=Math.min(PLAN.length, fwd + (mode==="4"?4:2));
     return {rows:PLAN.slice(start,end), nowRel:NOWIDX-start, kpiRel:fwd-start};
   }
+  // Calendar year to date: running totals through each quarter of the current year (Q1, Q1–Q2, …,
+  // full year), so the bar under NOW is the year so far plus the rest of the current quarter's forecast.
+  function ytdWindow(){
+    var cur=NOWIDX<0?null:PLAN[NOWIDX]; if(!cur)return {rows:[],nowRel:-1,kpiRel:-1};
+    var yr=cur.q.slice(0,4), acc={t:0,s:0,cw:0,nw:0}, out=[];
+    PLAN.forEach(function(p){
+      if(p.q.slice(0,4)!==yr)return;
+      acc={t:acc.t+p.t,s:acc.s+p.s,cw:acc.cw+p.cw,nw:acc.nw+p.nw};
+      var n=out.length, tot=acc.s+acc.cw+acc.nw;
+      out.push({q:p.q, label:n===0?yr+" Q1":yr+" Q1–Q"+p.q.slice(-1), head:n===0?yr+" Q1":yr+" through Q"+p.q.slice(-1)+(p.q.slice(-1)==="4"?" (full year)":""),
+        t:acc.t,s:acc.s,cw:acc.cw,nw:acc.nw,tot:tot,gap:tot-acc.t,pc:tot/(acc.t||1)*100});
+    });
+    var nr=out.findIndex(function(p){return p.q===cur.q;});
+    return {rows:out,nowRel:nr,kpiRel:nr};
+  }
   function draw(mode){
     var host=document.getElementById("c-plan"); host.innerHTML="";
-    var win=windowFor(mode), P=win.rows, nowRel=win.nowRel, kpiRel=win.kpiRel;
-    function fam(i){return i===kpiRel?BLUE:(i===kpiRel+1?TEAL:GREY);}
+    var win=mode==="ytd"?ytdWindow():windowFor(mode), P=win.rows, nowRel=win.nowRel, kpiRel=win.kpiRel;
+    function fam(i){return i===kpiRel?BLUE:(mode!=="ytd"&&i===kpiRel+1?TEAL:GREY);}
     var W=1040,H=350,PL=58,PR=18,PT=30,PB=44,pw=W-PL-PR,ph=H-PT-PB;
     var band=pw/Math.max(P.length,1), bw=Math.min(60,band*0.52);
     var rawMax=Math.max.apply(null,P.map(function(p){return Math.max(p.t,p.tot);}).concat([5e5]));
     var YMAX=Math.ceil(rawMax/5e5)*5e5, y=function(v){return PT+ph-(v/YMAX)*ph;};
-    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,width:W,role:"img","aria-label":"Weighted forecast vs target by quarter"});
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,width:W,role:"img","aria-label":mode==="ytd"?"Calendar year to date: cumulative weighted forecast vs target":"Weighted forecast vs target by quarter"});
     for(var g=0;g<=4;g++){var tv=YMAX*g/4;svg.appendChild(el("line",{x1:PL,x2:W-PR,y1:y(tv),y2:y(tv),stroke:g===0?"var(--axis)":"var(--grid)","stroke-width":g===0?1.3:1}));var yl=el("text",{x:PL-9,y:y(tv)+3.5,"text-anchor":"end",fill:"var(--ink-3)","font-size":10,"font-family":'"NB Mono",monospace'});yl.textContent=g===0?"0":usdS(tv);svg.appendChild(yl);}
     // NOW slides across the current quarter's column as the quarter elapses (computed in the
     // viewer's browser, so it stays accurate between refreshes). Drawn before the bars, so it
@@ -319,9 +336,9 @@ ${BRAND_FONTS}
       });
       svg.appendChild(el("line",{x1:x-7,x2:x+bw+7,y1:y(p.t),y2:y(p.t),stroke:"var(--ink)","stroke-width":2.5}));
       var pl=el("text",{x:cx,y:y(p.tot)-8,"text-anchor":"middle",fill:p.gap>=0?"var(--good-ink)":"var(--crit-ink)","font-size":11.5,"font-family":'"NB Mono",monospace'});pl.textContent=(p.gap<0?"−":"+")+usdS(Math.abs(p.gap));svg.appendChild(pl);
-      var lb=el("text",{x:cx,y:H-PB+18,"text-anchor":"middle",fill:i>=nowRel&&nowRel>=0?"var(--ink-2)":"var(--ink-3)","font-size":10,"font-family":'"NB Mono",monospace'});lb.textContent=p.q;svg.appendChild(lb);
-      var hit=el("rect",{x:PL+band*i,y:PT,width:band,height:ph,fill:"transparent",tabindex:0,role:"button","aria-label":p.q+" at "+Math.round(p.pc)+"% of target"});hit.style.cursor="crosshair";
-      var html='<div class="tt-h">'+p.q+'</div>'+row(null,"<b>Target</b>","<b>"+usdS(p.t)+"</b>")+row(cols[0],"Signed",usdS(p.s))+(p.cw>0?row(cols[1],"Expansion Forecast",usdS(p.cw)):"")+(p.nw>0?row(cols[2],"Net-new",usdS(p.nw)):"")+row(null,"Weighted total",usdS(p.tot))+row(null,p.gap<0?"<b>Gap</b>":"<b>Over plan</b>","<b>"+usdS(Math.abs(p.gap))+"</b>")+row(null,"% of plan",Math.round(p.pc)+"%");
+      var lb=el("text",{x:cx,y:H-PB+18,"text-anchor":"middle",fill:i>=nowRel&&nowRel>=0?"var(--ink-2)":"var(--ink-3)","font-size":10,"font-family":'"NB Mono",monospace'});lb.textContent=p.label||p.q;svg.appendChild(lb);
+      var hit=el("rect",{x:PL+band*i,y:PT,width:band,height:ph,fill:"transparent",tabindex:0,role:"button","aria-label":(p.head||p.q)+" at "+Math.round(p.pc)+"% of target"});hit.style.cursor="crosshair";
+      var html='<div class="tt-h">'+(p.head||p.q)+'</div>'+row(null,"<b>Target</b>","<b>"+usdS(p.t)+"</b>")+row(cols[0],"Signed",usdS(p.s))+(p.cw>0?row(cols[1],"Expansion Forecast",usdS(p.cw)):"")+(p.nw>0?row(cols[2],"Net-new",usdS(p.nw)):"")+row(null,"Weighted total",usdS(p.tot))+row(null,p.gap<0?"<b>Gap</b>":"<b>Over plan</b>","<b>"+usdS(Math.abs(p.gap))+"</b>")+row(null,"% of plan",Math.round(p.pc)+"%");
       hit.addEventListener("mouseenter",function(e){hl.setAttribute("x",PL+band*i);hl.setAttribute("opacity",1);ttShow(e,html);});
       hit.addEventListener("mousemove",ttMove);
       hit.addEventListener("mouseleave",function(){hl.setAttribute("opacity",0);ttHide();});
@@ -331,9 +348,9 @@ ${BRAND_FONTS}
     });
     host.appendChild(svg);
   }
-  var b2=document.getElementById("b2"), b4=document.getElementById("b4");
-  b2.addEventListener("click",function(){b2.classList.add("on");b4.classList.remove("on");draw("2");});
-  b4.addEventListener("click",function(){b4.classList.add("on");b2.classList.remove("on");draw("4");});
+  var modes=[["b2","2"],["b4","4"],["by","ytd"]];
+  modes.forEach(function(m){var b=document.getElementById(m[0]);if(!b)return;b.addEventListener("click",function(){
+    modes.forEach(function(o){var ob=document.getElementById(o[0]);if(ob)ob.classList.toggle("on",ob===b);});draw(m[1]);});});
   draw("2");
 
   // ---- Pipeline changes (live vs last snapshot) ----
