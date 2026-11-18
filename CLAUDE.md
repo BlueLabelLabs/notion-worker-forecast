@@ -113,7 +113,7 @@ top-aligned throughout.
 ## Notion embed
 
 One draggable embed, `forecast_vs_plan.html`: Forecast vs Plan (KPI cards +
-glidepath, Pipeline changes, then windowed bars with a Next 2 Qtrs / Next 4 Qtrs / "YYYY YTD" toggle; YTD shows calendar-year running totals per quarter, Q1, Q1–Q2, … full year, vs cumulative target) — hovering a glidepath brackets the gap to target at that point: Closed vs Target on the current-quarter chart, Coverage (weighted pipeline) vs Target on the next-quarter chart on top, then a tab bar holding
+glidepath, Pipeline changes, then windowed bars with a Next 2 Qtrs / Next 4 Qtrs / "YYYY YTD" toggle; YTD shows calendar-year running totals per quarter, 2026.Q1, 2026.Q1–2026.Q2, … full year, vs cumulative target) — hovering a glidepath brackets the gap to target at that point: Closed vs Target on the current-quarter chart, Coverage (weighted pipeline) vs Target on the next-quarter chart on top, then a tab bar holding
 Coverage Funnel (default tab) and Gap Simulator (`renderStackedEmbed`'s `tabs`
 option; hidden panes stay in the document, toggled with `hidden`). Built by `publishNotionReports` (in `renderNotionFunnel.ts`), which runs from its own webhook `renderNotionFunnel` **and after every successful `renderForecastViews`**, so the Notion report refreshes whenever the Sheet does (a skipped or failed Sheet render skips it; a Notion failure alerts separately); libs `notionEmbed.ts`,
 `embedStack.ts`, `planHtml.ts`, `funnelHtml.ts` + `coverageFunnel.ts`,
@@ -175,6 +175,9 @@ Applies to any report, sheet, or HTML artifact produced here.
   and `:root[data-theme="dark"]{…}`. Always set an explicit token background,
   never transparent.
 - Money: millions to one decimal ($3.5M, $4.0M); thousands rounded ($800K).
+- **Quarters are always written "YYYY.Q#"** (2026.Q4), everywhere: labels, tooltips,
+  notes, Sheet headers, Slack text, and chat. Ranges repeat the full form with an en dash
+  (2026.Q1–2026.Q3), never "Q1–Q3", "Q4-27", or "Q4 2026".
 - Keep on-chart labels minimal, full detail in hover tooltips. Existing vs
   net-new is solid vs diagonal stripe in the **same hue**, not light/dark shades.
   Wide-range bar axes use a sqrt-compressed scale — note it and keep exact

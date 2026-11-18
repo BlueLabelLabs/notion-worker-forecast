@@ -291,8 +291,8 @@ ${BRAND_FONTS}
     var start=Math.max(0, base-2), end=Math.min(PLAN.length, fwd + (mode==="4"?4:2));
     return {rows:PLAN.slice(start,end), nowRel:NOWIDX-start, kpiRel:fwd-start};
   }
-  // Calendar year to date: running totals through each quarter of the current year (Q1, Q1–Q2, …,
-  // full year), so the bar under NOW is the year so far plus the rest of the current quarter's forecast.
+  // Calendar year to date: running totals through each quarter of the current year (2026.Q1,
+  // 2026.Q1–2026.Q2, …, full year), so the bar under NOW is the year so far plus the rest of the current quarter's forecast.
   function ytdWindow(){
     var cur=NOWIDX<0?null:PLAN[NOWIDX]; if(!cur)return {rows:[],nowRel:-1,kpiRel:-1};
     var yr=cur.q.slice(0,4), acc={t:0,s:0,cw:0,nw:0}, out=[];
@@ -300,7 +300,8 @@ ${BRAND_FONTS}
       if(p.q.slice(0,4)!==yr)return;
       acc={t:acc.t+p.t,s:acc.s+p.s,cw:acc.cw+p.cw,nw:acc.nw+p.nw};
       var n=out.length, tot=acc.s+acc.cw+acc.nw;
-      out.push({q:p.q, label:n===0?yr+" Q1":yr+" Q1–Q"+p.q.slice(-1), head:n===0?yr+" Q1":yr+" through Q"+p.q.slice(-1)+(p.q.slice(-1)==="4"?" (full year)":""),
+      var first=out.length?out[0].q:p.q, span=n===0?p.q:first+"–"+p.q;
+      out.push({q:p.q, label:span, head:span+(p.q.slice(-1)==="4"?" (full year)":""),
         t:acc.t,s:acc.s,cw:acc.cw,nw:acc.nw,tot:tot,gap:tot-acc.t,pc:tot/(acc.t||1)*100});
     });
     var nr=out.findIndex(function(p){return p.q===cur.q;});
